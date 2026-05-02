@@ -1,0 +1,27 @@
+{% extends "core/layout.html" %}
+{% load static %}
+
+{% block body %}
+    <div class="fixed-bg"></div>
+    <div class="boston-hero">
+        <div class="hero-overlay">
+            <h1 class="display-3 text-white fw-bold">MASS HUB</h1>
+        </div>
+    </div>
+
+    <div class="container content-wrapper">
+        <div class="white-box shadow">
+            <h2>Welcome to Boston</h2>
+            <p>This box will scroll up over the image while the background stays still.</p>
+            <div style="height: 1000px;"> <p>Scroll down to see the effect...</p>
+            </div>
+        </div>
+    </div>
+    <p>Welcome to Boston Mapped!</p>
+{% endblock %}
+
+{% block script %}
+    <script>
+        console.log("Hello, world!");
+    </script>
+{% endblock %}

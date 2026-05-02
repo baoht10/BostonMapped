@@ -1,0 +1,122 @@
+{% extends 'core/layout.html' %}
+
+
+
+{% block body %}
+<div class="container mt-5 pt-5">
+    <h2 class="text-white mb-4">Community Forum</h2>
+
+    <div class="bg-white p-4 rounded shadow mb-5">
+        <h5>Start a General Discussion</h5>
+        <form method="POST">
+            {% csrf_token %}
+            <input type="text" name="title" class="form-control mb-2" placeholder="Topic Title" required>
+            <textarea name="content" class="form-control mb-2" placeholder="What's on your mind?" required></textarea>
+            <button class="btn btn-primary">Post to Forum</button>
+        </form>
+    </div>
+
+    {% for post in posts %}
+    <div class="card mb-3 shadow-sm border-0">
+        <div class="card-body d-flex">
+            <div class="d-flex flex-column align-items-center me-4 bg-light p-2 rounded" style="width: 50px;">
+                <button class="btn btn-sm upvote-btn" data-post-id="{{ post.id }}">▲</button>
+                <span id="score-{{ post.id }}">{{ post.score }}</span>
+                <button class="btn btn-sm downvote-btn" data-post-id="{{ post.id }}">▼</button>            
+            </div>
+
+            <div class="flex-grow-1">
+                <div class="d-flex justify-content-between">
+                    <h5 class="fw-bold">{{ post.title }}</h5>
+                    {% if post.related_report %}
+                        <span class="badge bg-success">📍 Linked to Map</span>
+                    {% endif %}
+                </div>
+                <p class="text-secondary">{{ post.content }}</p>
+                
+                <div class="d-flex align-items-center justify-content-between mt-3">
+                    <small class="text-muted">{{ post.created_at|timesince }} ago</small>
+                    
+                    {% if post.related_report %}
+                        <a href="/map/?lat={{ post.related_report.latitude }}&lng={{ post.related_report.longitude }}" 
+                           class="btn btn-sm btn-outline-primary">
+                           View on Map
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <p class="text-center text-white">No posts yet. Start the conversation!</p>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+    // This wrapper ensures the DOM is fully loaded before looking for buttons
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log("Upvote script loaded and watching buttons...");
+
+        document.querySelectorAll('.upvote-btn').forEach(button => {
+            button.addEventListener('click', function(e) {
+                // This will show up in the F12 Console if the click works
+                console.log("Button clicked! Post ID:", this.getAttribute('data-post-id'));
+                
+                const postId = this.getAttribute('data-post-id');
+                const scoreSpan = document.getElementById(`score-${postId}`);
+
+                fetch(`/upvote/${postId}/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}',
+                    }
+                })
+                .then(response => {
+                    console.log("Response received from server");
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.new_score) {
+                        scoreSpan.innerText = data.new_score;
+                        this.style.color = 'orange';
+                        this.disabled = true;
+                    } else {
+                        alert(data.error || "Already voted!");
+                    }
+                })
+                .catch(err => console.error("Fetch error:", err));
+            });
+        });
+        document.querySelectorAll('.downvote-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                const postId = this.getAttribute('data-post-id');
+                const scoreSpan = document.getElementById(`score-${postId}`);
+
+                fetch(`/downvote/${postId}/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}',
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.new_score !== undefined) {
+                        scoreSpan.innerText = data.new_score;
+                        this.style.color = 'blue'; // Visual feedback for downvote
+                        this.disabled = true;
+                        
+                        // Optionally disable the upvote button too once they've downvoted
+                        const upBtn = document.querySelector(`.upvote-btn[data-post-id="${postId}"]`);
+                        if(upBtn) upBtn.disabled = true;
+                    } else {
+                        alert(data.error || "Already voted!");
+                    }
+                })
+                .catch(err => console.error("Fetch error:", err));
+            });
+        });
+    });
+</script>
+{% endblock %}

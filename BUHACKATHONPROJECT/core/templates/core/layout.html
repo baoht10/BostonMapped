@@ -1,0 +1,26 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <title>{% block title %}Boston Mapped{% endblock %}</title>
+        <link rel="icon" type="image/x-icon" href="data:image/png;base64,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">
+        <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/css/bootstrap.min.css" integrity="sha384-Vkoo8x4CGsO3+Hhxv8T/Q5PaXtkKtu6ug5TOeNV6gBiFeWPGFN9MuhOf23Q9Ifjh" crossorigin="anonymous">
+        <link href="{% static 'core/style.css' %}" rel="stylesheet">
+        {% block script %}
+        {% endblock %}
+    </head>
+    <body>
+        <nav class="custom-navbar sticky-top">
+            <div class="nav nav-pills nav-justified w-100 gap-2 px-3 container d-flex justify-content-center gap-3">
+                <a href="{% url 'index' %}" class="nav-link btn custom-btn active flex-fill">Boston Mapped</a>
+                <a href="#" class="nav-link btn custom-btn flex-fill">Trending</a>
+                <a href="{% url 'map_view' %}" class="nav-link btn custom-btn flex-fill">Map</a>
+                <a href="{% url 'forum_view' %}" class="nav-link btn custom-btn flex-fill">Post</a>
+            </div>
+        </nav>
+        <div class="fixed-bg"></div>
+        {% block body %}
+        {% endblock %}
+    </body>
+</html>

@@ -1,0 +1,177 @@
+{% extends "core/layout.html" %}
+{% load static %}
+
+{% block body %}
+    <div class="container mt-5 pb-5">
+        <div class="white-box shadow p-4 p-md-5">
+            <h2 class="mb-4">Boston Community Map</h2>
+            <p class="text-muted">Click anywhere on the map to report a problem or suggest a solution.</p>          
+            <div class="mb-3">
+                <label class="fw-bold d-block mb-2">Filter by Category:</label>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input filter-check" type="checkbox" value="CLIMATE" id="checkClimate" checked>
+                        <label class="form-check-label" for="checkClimate">Climate</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input filter-check" type="checkbox" value="SOCIAL" id="checkSocial" checked>
+                        <label class="form-check-label" for="checkSocial">Social</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input filter-check" type="checkbox" value="TRANSPORTATION" id="checkTransportation" checked>
+                        <label class="form-check-label" for="checkTransportation">Transportation</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input filter-check" type="checkbox" value="INFRASTRUCTURE" id="checkInfra" checked>
+                        <label class="form-check-label" for="checkInfra">Infrastructure</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input filter-check" type="checkbox" value="OTHER" id="checkOther" checked>
+                        <label class="form-check-label" for="checkOther">Other</label>
+                    </div>
+                </div>
+            </div>
+            <div id="map" style="height: 500px; width: 100%; border-radius: 15px; background: #eee; position: relative;"></div>
+            <div id="form-container" style="display:none;" class="mt-5 p-4 border rounded bg-light">
+                <h3 class="mb-3">New Report</h3>
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="lat" id="id_lat">
+                    <input type="hidden" name="lng" id="id_lng">
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Title</label>
+                            <input type="text" name="title" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Type</label>
+                            <select name="pos" class="form-select">
+                                <option value="PROBLEM">Problem</option>
+                                <option value="SOLUTION">Solution</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Category</label>
+                            <select name="category" class="form-select">
+                                <option value="CLIMATE">Climate</option>
+                                <option value="SOCIAL">Social</option>
+                                <option value="TRANSPORTATION">Transportation</option>
+                                <option value="INFRASTRUCTURE">Infrastructure</option>
+                                <option value="OTHER">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="create_forum_post" id="linkForum" checked>
+                        <label class="form-check-label" for="linkForum">
+                            Create a discussion thread for this report
+                        </label>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Description</label>
+                        <textarea name="description" class="form-control" rows="3"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 py-2">Submit Pin</button>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block script %}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    {{ reports_json|json_script:"reports-data" }}
+
+    <script>
+        window.onload = function() {
+            var map = L.map('map').setView([42.3601, -71.0589], 13);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap'
+            }).addTo(map);
+
+           
+            let allMarkers = [];
+
+            try {
+                const dataElement = document.getElementById('reports-data');
+                if (dataElement) {
+                    const reports = JSON.parse(JSON.parse(dataElement.textContent));
+                    reports.forEach(report => {
+                        const f = report.fields;
+                        const colorcat = {
+                            'OTHER': '#007bff',
+                            'INFRASTRUCTURE': '#fd7e14',
+                            'SOCIAL': '#6f42c1',
+                            'TRANSPORTATION': '#dc3545',
+                            'CLIMATE': '#198754'
+                        };
+
+                        const marker = L.circleMarker([f.latitude, f.longitude], {
+                            radius: 8, 
+                            fillColor: colorcat[f.category] || '#6c757d',  
+                            color: "#fff", 
+                            weight: 2, 
+                            fillOpacity: 0.8
+                        }).bindPopup(`<b>${f.title}</b><br>${f.pos}, ${f.category}<br>${f.description}`);
+                        
+                        marker.addTo(map);
+
+                         
+                        allMarkers.push({
+                            instance: marker,
+                            category: f.category
+                        });
+                    });
+                }
+            } catch (e) {
+                console.error("Data loading error:", e);
+            }
+
+            function applyFilters() {
+                const activeCategories = Array.from(document.querySelectorAll('.filter-check:checked'))
+                                            .map(cb => cb.value);
+
+                allMarkers.forEach(item => {
+                    if (activeCategories.includes(item.category)) {
+                        map.addLayer(item.instance);
+                    } else {
+                        map.removeLayer(item.instance);
+                    }
+                });
+            }
+
+            document.querySelectorAll('.filter-check').forEach(checkbox => {
+                checkbox.addEventListener('change', applyFilters);
+            });
+
+            var tempMarker;
+            map.on('click', function(e) {
+                const { lat, lng } = e.latlng;
+                if (tempMarker) map.removeLayer(tempMarker);
+                tempMarker = L.marker([lat, lng]).addTo(map);
+
+                document.getElementById('id_lat').value = lat;
+                document.getElementById('id_lng').value = lng;
+                document.getElementById('form-container').style.display = 'block';
+                document.getElementById('form-container').scrollIntoView({ behavior: 'smooth' });
+            });
+            const urlParams = new URLSearchParams(window.location.search);
+            const jumpLat = urlParams.get('lat');
+            const jumpLng = urlParams.get('lng');
+
+            if (jumpLat && jumpLng) {
+                map.setView([jumpLat, jumpLng], 18);
+                
+                L.popup()
+                    .setLatLng([jumpLat, jumpLng])
+                    .setContent("Linked Report Location")
+                    .openOn(map);
+            }
+        };
+    </script>
+{% endblock %}
